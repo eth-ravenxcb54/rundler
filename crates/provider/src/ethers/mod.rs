@@ -14,5 +14,6 @@
 //! Provider implementations using [ethers-rs](https://github.com/gakonst/ethers-rs)
 
 mod entry_point;
+mod paymaster_helper;
 mod provider;
 mod stake_manager;
