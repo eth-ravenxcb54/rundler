@@ -17,11 +17,14 @@ mod error;
 pub use error::ProviderError;
 
 mod entry_point;
-#[cfg(feature = "test-utils")]
-pub use entry_point::MockEntryPoint;
-pub use entry_point::{EntryPoint, HandleOpsOut};
+pub use entry_point::{
+    AggregatorOut, AggregatorSimOut, BundleHandler, EntryPoint, HandleOpsOut, L1GasProvider,
+    SignatureAggregator, SimulationProvider,
+};
 
 mod provider;
 #[cfg(feature = "test-utils")]
 pub use provider::MockProvider;
-pub use provider::{AggregatorOut, AggregatorSimOut, Provider, ProviderResult};
+pub use provider::{Provider, ProviderResult};
+#[cfg(feature = "test-utils")]
+pub(crate) mod test_utils;
