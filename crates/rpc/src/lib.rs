@@ -40,4 +40,3 @@ mod task;
 pub use task::{Args as RpcTaskArgs, RpcTask};
 
 mod types;
-pub use types::{RichUserOperation, RpcUserOperation, UserOperationReceipt};
