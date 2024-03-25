@@ -20,7 +20,7 @@ use ethers::{
     providers::{spoof, Middleware, RawCall},
     types::{
         transaction::eip2718::TypedTransaction, Address, BlockId, Bytes, Eip1559TransactionRequest,
-        H160, H256, U256, U64,
+        H160, H256, U256,
     },
     utils::hex,
 };
@@ -34,8 +34,8 @@ use rundler_types::{
             i_entry_point::{
                 DepositInfo as DepositInfoV0_6, ExecutionResult as ExecutionResultV0_6, FailedOp,
                 IEntryPoint, SignatureValidationFailed,
+                UserOpsPerAggregator as UserOpsPerAggregatorV0_6,
             },
-            shared_types::UserOpsPerAggregator as UserOpsPerAggregatorV0_6,
         },
     },
     v0_6::UserOperation,
@@ -270,12 +270,7 @@ where
             .calldata()
             .context("should get calldata for entry point handle ops")?;
 
-        let gas = self
-            .arb_node
-            .gas_estimate_l1_component(entry_point_address, false, data)
-            .call()
-            .await?;
-        Ok(U256::from(gas.0))
+        super::estimate_arbitrum_l1_gas(&self.arb_node, entry_point_address, data).await
     }
 
     async fn calc_optimism_l1_gas(
@@ -290,21 +285,8 @@ where
             .calldata()
             .context("should get calldata for entry point handle ops")?;
 
-        // construct an unsigned transaction with default values just for L1 gas estimation
-        let tx = Eip1559TransactionRequest::new()
-            .from(Address::random())
-            .to(entry_point_address)
-            .gas(U256::from(1_000_000))
-            .max_priority_fee_per_gas(U256::from(100_000_000))
-            .max_fee_per_gas(U256::from(100_000_000))
-            .value(U256::from(0))
-            .data(data)
-            .nonce(U256::from(100_000))
-            .chain_id(U64::from(100_000))
-            .rlp();
-
-        let l1_fee = self.opt_gas_oracle.get_l1_fee(tx).call().await?;
-        Ok(l1_fee.checked_div(gas_price).unwrap_or(U256::MAX))
+        super::estimate_optimism_l1_gas(&self.opt_gas_oracle, entry_point_address, data, gas_price)
+            .await
     }
 }
 
@@ -315,18 +297,18 @@ where
 {
     type UO = UserOperation;
 
-    async fn get_simulate_validation_call(
+    fn get_tracer_simulate_validation_call(
         &self,
         user_op: UserOperation,
         max_validation_gas: u64,
-    ) -> anyhow::Result<TypedTransaction> {
+    ) -> (TypedTransaction, spoof::State) {
         let pvg = user_op.pre_verification_gas;
-        let tx = self
+        let call = self
             .i_entry_point
             .simulate_validation(user_op)
             .gas(U256::from(max_validation_gas) + pvg)
             .tx;
-        Ok(tx)
+        (call, spoof::State::default())
     }
 
     async fn call_simulate_validation(
@@ -343,7 +325,7 @@ where
             .await
         {
             Ok(()) => anyhow::bail!("simulateValidation should always revert"),
-            Err(ContractError::Revert(revert_data)) => ValidationOutput::decode(revert_data)
+            Err(ContractError::Revert(revert_data)) => ValidationOutput::decode_v0_6(revert_data)
                 .context("entry point should return validation output"),
             Err(error) => Err(error).context("call simulation RPC failed")?,
         }
