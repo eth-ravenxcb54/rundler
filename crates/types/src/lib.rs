@@ -20,6 +20,8 @@
 
 //! Rundler common types
 
+pub mod aggregator;
+
 pub mod builder;
 
 pub mod chain;
