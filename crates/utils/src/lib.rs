@@ -27,5 +27,6 @@ pub mod eth;
 pub mod guard_timer;
 pub mod log;
 pub mod math;
+pub mod random;
 pub mod retry;
 pub mod strs;
